@@ -1,1 +1,81 @@
-# iphone12pro-deepseek-7B-1.5B
+# LlamaChat · llama.cpp iOS 云编译（GitHub Actions → 未签名 IPA）
+
+不用 Mac：用 GitHub Actions 的 macOS runner 把 llama.cpp 的 iOS 版（XCFramework）+ 一个最小 SwiftUI App 编译成未签名 IPA，
+再用爱思助手签名，装到 iPhone 12 Pro。
+
+## 仓库内容
+
+| 路径 | 作用 |
+| --- | --- |
+| .github/workflows/build-ipa.yml | 一键云编译：下载 llama.cpp 官方 XCFramework → xcodegen → xcodebuild → 打包未签名 IPA |
+| project.yml | XcodeGen 工程描述（不用手写 .xcodeproj） |
+| LlamaChat/LlamaContext.swift | llama.cpp C API 的 Swift 封装（照官方 examples/llama.swiftui，加了 Metal offload） |
+| LlamaChat/LlamaState.swift | 模型加载 + 流式生成 |
+| LlamaChat/ModelDownloader.swift | 从 HuggingFace 直接下载 gguf |
+| LlamaChat/ContentView.swift | 界面：模型列表 / 下载 / 对话框 |
+| LlamaChat/Info.plist | 打开「文件」App 共享（方便把 gguf 放进 App 的 Documents） |
+
+## 怎么跑
+
+### 1) 把本文件夹传到 GitHub 仓库
+
+在 GitHub 新建一个仓库（带 README 的空仓库就行），然后本地：
+
+~~~bash
+cd llama-ios-github
+git init
+git add .
+git commit -m "init"
+git branch -M main
+git remote add origin https://github.com/<你的用户名>/<仓库名>.git
+git push -u origin main
+~~~
+
+也可以用网页：Add file → Upload files，把整个文件夹拖进去（注意 .github 下的文件也要传）。
+
+### 2) 运行 workflow
+
+仓库页 → Actions → 左边 **Build unsigned iOS IPA** → **Run workflow** → llama_build 保持默认 b13368 → Run workflow。
+第一次大约 5～10 分钟（下载 76MB 的 xcframework + brew install xcodegen + xcodebuild）。
+
+### 3) 下载 IPA
+
+Run 跑完 → 页面最下面 **Artifacts** → 下载 LlamaChat-unsigned-ipa → 解压得到 LlamaChat-unsigned.ipa。
+
+### 4) 爱思助手签名 + 安装
+
+1. iPhone 12 Pro 数据线连电脑，打开爱思助手。
+2. 工具箱 → IPA 签名 → 选 LlamaChat-unsigned.ipa。
+3. 用 Apple ID 签名（输入自己的 Apple ID）→ 开始签名 → 成功后「安装到设备」。
+4. iPhone：设置 → 通用 → VPN 与设备管理 → 开发者 App → 信任你的 Apple ID 证书。
+5. 回桌面打开 LlamaChat。免费签名 7 天过期，过期重新签一次就行（不用重新编译）。
+
+### 5) App 里加载模型
+
+- 打开 App → 「模型」区 → 点 **下载 DeepSeek-R1-Distill-Qwen-1.5B · Q4_K_M（1.12 GB）** → 等进度 100%。
+- 或者 iPhone Safari 下好 gguf → 「文件」App → 长按 → 拷贝 → 存到「我的 iPhone → LlamaChat」→ 回 App 点「刷新」。
+- 模型出现在列表后点「加载」→ 等 5～20 秒 → 输入问题 → 发送。
+
+> DeepSeek-R1 会先输出一段思考文字，再给答案，都是正常文本。
+
+## 可改的参数
+
+- 换 llama.cpp 版本：Run workflow 时改 llama_build（去 https://github.com/ggml-org/llama.cpp/releases 找最新的 bXXXX）。
+- 换模型：改 LlamaChat/ContentView.swift 里的 modelURL / modelFileName；或直接把 .gguf 放进 App 的 Documents。
+- 上下文长度：LlamaContext.create_context(path:) 的 n_ctx（默认 2048）；n_len 默认 1024 是单次最多生成 token 数。
+- 改 bundle id：project.yml 的 PRODUCT_BUNDLE_IDENTIFIER。
+
+## 常见问题
+
+| 现象 | 处理 |
+| --- | --- |
+| 下载 xcframework 404 | llama_build 的 tag 不对；换一个新的 nightly build tag |
+| 构建失败 | Run 页面下 Artifacts 里会自动上传 xcodebuild-log，看最后几行报错 |
+| 打开 App 闪退 | 模型文件不完整（重新下载）；或内存不够（只能用 1.5B，别用 7B） |
+| 签名后打不开 | 设置 → 通用 → VPN 与设备管理 里要信任证书；免费签名 7 天到期要重签 |
+| 找不到模型 | 放到「文件」App → 我的 iPhone → LlamaChat，然后点 App 里的「刷新」 |
+
+## 注意
+
+- 公开仓库的 Actions 完全免费；私有仓库的 macOS runner 按 10 倍分钟计费（免费额度 2000 分钟/月 → 实际约 200 分钟）。
+- 本 workflow 产出的是**未签名** IPA（CODE_SIGNING_ALLOWED=NO），必须用爱思助手 IPA 签名后才能装。
