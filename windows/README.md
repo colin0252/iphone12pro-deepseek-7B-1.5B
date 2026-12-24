@@ -56,3 +56,17 @@ via try_download.bat（速度 <30KB/s 20 秒就自动换下一个）。详见 �
 - 先测哪个端口/节点最快：clash_speed_test.bat
 - 注意：curl.exe 不走 Windows 的「系统代理」设置，所以脚本里是设 HTTP_PROXY/HTTPS_PROXY 环境变量来走 127.0.0.1:端口；
   或者在 Clash 里开 TUN 模式（全局接管）也行。
+
+
+## 自己选节点：clash_pick_node.bat（2026-12-24）
+
+双击 **clash_pick_node.bat**：
+1) 自动找 Clash 的 external controller（9090 / 9097 / 9091 / 9876，找不到会让你填）
+2) 列出所有 Selector 组（如「节点选择 / Proxy」）→ 选组
+3) 列出组里全部节点（可先 y 测延迟：调 /proxies/{name}/delay，显示 xxx ms）
+4) 选号码 → PUT /proxies/{组} {"name":"节点"} 切过去（并回读 now 确认）
+5) 自动读 /configs 的 mixed-port → 问你要不要直接跑 0_deploy_clash.bat 端口
+
+- 有 API secret（Clash Verge：设置 → 外部控制 → Secret）：clash_pick_node.bat -Secret XXX
+- 指定端口：clash_pick_node.bat -Port 9097
+- 纯 PowerShell 脚本 clash_pick_node.ps1，bat 只是 launcher
