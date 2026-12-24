@@ -1,42 +1,45 @@
 # Windows 侧 · llama-server 服务端（ThinkPad X260）
 
-这个文件夹放在 Windows 上（例如 D:\llama），双击脚本就能把 X260 变成「推理服务器」，
-让 iPhone 上的 LlamaChat 通过 Wi-Fi 调它：同一 Wi-Fi → http://本机IP:8080。
+> ⚠️ 2026-12-24 修复：上一版 .bat 是 UTF-8 编码的中文脚本，中文 Windows 的 cmd 用 GBK 读批处理 → 中文乱码 → "不是内部或外部命令" → 闪退。
+> 这一版全部改成 **纯英文 ASCII**、**英文文件名**。请删掉旧的 windows 文件夹，用新 zip 解压出来的这些文件。
 
-## 第一次：按顺序双击
+## 文件（都放在同一个文件夹，例如 D:\llama）
 
-| 步骤 | 文件 | 做什么 |
-| --- | --- | --- |
-| 1 | 1_下载llama-server.bat | 下 llama.cpp Windows CPU 版 26MB（b13368），解压出 llama-server.exe |
-| 2 | 2_下载模型.bat | 从 hf-mirror 下 DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf（1.12GB，可断点续传） |
-| 3 | 4_防火墙放行.bat | **右键 → 以管理员身份运行**，放行 TCP 8080 入站 |
-| 4 | 3_启动llama-server.bat | 启动服务（窗口别关） |
-| 5 | 查IP.bat | 看本机 IPv4，例如 192.168.1.23 → iPhone 上填 http://192.168.1.23:8080 |
-| 6 | 5_自测.bat | 可选：看 /health 返回 ok |
+| 文件 | 做什么 |
+| --- | --- |
+| 0_deploy.bat | **先点它**：下 llama-server（26MB）+ 模型（1.12GB） |
+| 1_download_llama_server.bat | 单独下 llama.cpp Windows CPU 版 b13368 |
+| 2_download_model.bat | 单独下 DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf |
+| 4_firewall_allow_8080.bat | **右键 → 以管理员身份运行**，放行 TCP 8080 入站 |
+| 3_start_llama_server.bat | 启动服务（窗口别关） |
+| check_ip.bat | 看本机 IPv4 → iPhone 里填 http://这个IP:8080 |
+| 5_selftest.bat | 看 http://localhost:8080/health |
 
-> 所有文件必须和 llama-server.exe、gguf 放在同一个文件夹（脚本用 %~dp0 取自己所在目录）。
+## 顺序
 
-## iPhone 上
+1. 解压到 D:\llama（路径别带中文）
+2. 双击 **0_deploy.bat** → 出现 llama-server.exe + DeepSeek-R1-...gguf 两行文件名 = 成功
+3. 右键 **4_firewall_allow_8080.bat** → 以管理员身份运行（会显示 Done）
+4. 双击 **3_start_llama_server.bat** → 等它打 main: server is listening on http://0.0.0.0:8080（别关窗口）
+5. 双击 **check_ip.bat** → 记下 IPv4（如 192.168.1.23）
+6. iPhone → LlamaChat → 顶部「Windows 服务器」→ 填 http://192.168.1.23:8080 → 测试连接 → 提问
 
-1. 打开 LlamaChat（新版：顶部多了「本机模型 / Windows 服务器」切换）
-2. 切到「Windows 服务器」→ 地址填 http://192.168.1.23:8080 → 点「测试连接」→ 显示「连接成功」
-3. 输入问题点「发送」→ 回答从 Windows 流式过来（会带「【Windows 服务器】」标记）
-4. 想「组合输出」：先「本机模型」问一遍（带【本机】），再 Windows 服务器问一遍 → 点「导出组合输出」→
-   Documents 里多出 组合输出-yyyyMMdd-HHmmss.md（爱思助手→应用→LlamaChat→文件 里能拿出来）
+## 之前闪退的另一个自查
 
-## 连不上时按这个排查
+- 双击 .bat 后黑窗口一闪就走：说明某行解析出错。现在这版是纯 ASCII，正常会停在 pause 等你按键。
+- 如果还是闪：开始菜单 → 搜 cmd → 打开 → 输入 cd /d D:\llama 回车 → 输入 0_deploy.bat 回车，看报错是什么。
 
-1. 手机和 X260 是不是同一个 Wi-Fi？（路由器开了「AP 隔离」就不通 → 换手机热点：
-   iPhone 开个人热点 → 电脑连该热点 → 查IP.bat 一般给 172.20.10.x）
-2. 3_启动llama-server.bat 的窗口还开着吗？要等它打出 listening ... http://0.0.0.0:8080
-3. 4_防火墙放行.bat 是用管理员身份跑的吗？（或控制面板→Windows Defender 防火墙→入站规则）
-4. 5_自测.bat 在本机通吗？通 → 问题在防火墙/网络；不通 → 服务没起。
-5. IP 有没有变？（DHCP 会换，重跑 查IP.bat）
+## 连不上排查
 
-## 常用参数
+1. 手机和 X260 同一 Wi-Fi？路由器 AP 隔离 → 改连 iPhone 个人热点（电脑连热点后 IP 通常 172.20.10.x）
+2. 3_start_llama_server 的窗口还开着吗？要等它打出 listening on http://0.0.0.0:8080
+3. 4_firewall_allow_8080.bat 用管理员跑过吗
+4. 5_selftest.bat 在本机通吗？通 → 问题在防火墙/网络；不通 → 服务没起
+5. IP 变了 → 重跑 check_ip.bat
 
-- llama-server.exe -m <模型> --host 0.0.0.0 --port 8080 -c 2048 -t 4 -np 1
-  - -c 2048 上下文；-t 4 线程（4 线程=2核4线程满载）；-np 1 只留 1 个并发槽
-  - 想限制思考长度可加 --reasoning-budget 512 试试（新版支持）
-- 给别的问题：/v1/chat/completions（OpenAI 兼容）里 messages 数组；也可以直接浏览器开 http://localhost:8080 用它的 web 界面。
-- 停止：在 llama-server 窗口按 Ctrl+C。
+## 常用参数（改 3_start_llama_server.bat）
+
+llama-server.exe -m <model> --host 0.0.0.0 --port 8080 -c 2048 -t 4 -np 1
+  -c 2048 上下文；-t 4 线程（2核4线程满载）；-np 1 1 个并发槽
+  改端口：把 --port 8080 改 8081，手机地址也改 8081
+停止：在这个窗口按 Ctrl+C
