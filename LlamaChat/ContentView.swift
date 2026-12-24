@@ -4,7 +4,12 @@ import SwiftUI
 struct ContentView: View {
     @StateObject private var state = LlamaState()
     @StateObject private var downloader = ModelDownloader()
+    @StateObject private var remote = RemoteChatClient()
     @State private var question = ""
+    @State private var mode = 0          // 0 = 本机模型, 1 = Windows 服务器
+    @AppStorage("serverURL") private var serverURL = "http://192.168.1.5:8080"
+    @State private var showExportAlert = false
+    @State private var exportMessage = ""
 
     private let modelFileName = "DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf"
 
@@ -12,16 +17,27 @@ struct ContentView: View {
         URL(string: "https://huggingface.co/bartowski/DeepSeek-R1-Distill-Qwen-1.5B-GGUF/resolve/main/DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf?download=true")!
     }
 
+    private var busy: Bool { state.isBusy || remote.isBusy }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                modelSection
+                Picker("", selection: $mode) {
+                    Text("本机模型").tag(0)
+                    Text("Windows 服务器").tag(1)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+                .padding(.top, 6)
+
+                if mode == 0 { modelSection } else { remoteSection }
                 Divider()
                 chatSection
             }
             .navigationTitle("LlamaChat")
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { state.refreshModels() }
+            .alert(exportMessage, isPresented: $showExportAlert) { Button("好", role: .cancel) {} }
         }
     }
 
@@ -80,6 +96,34 @@ struct ContentView: View {
         .padding(.vertical, 10)
     }
 
+    private var remoteSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Windows 服务器").font(.headline)
+                Spacer()
+                Button("测试连接") {
+                    Task {
+                        let ok = await remote.checkHealth(server: serverURL)
+                        state.statusText = ok ? "Windows 服务器：连接成功" : "Windows 服务器：连不上（看 IP / 端口 / 防火墙）"
+                    }
+                }
+            }
+            TextField("http://192.168.1.5:8080", text: $serverURL)
+                .textFieldStyle(.roundedBorder)
+                .keyboardType(.URL)
+                .autocapitalization(.none)
+                .disableAutocorrection(true)
+            Text("Windows 上先跑 3_启动llama-server.bat，用 查IP.bat 拿 IP；手机和电脑要在同一个 Wi-Fi。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            if let e = remote.errorText {
+                Text(e).font(.caption).foregroundStyle(.red)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+
     private var downloadedText: String {
         let done = ByteCountFormatter.string(fromByteCount: downloader.downloadedBytes, countStyle: .file)
         if downloader.totalBytes > 0 {
@@ -105,14 +149,9 @@ struct ContentView: View {
                     .lineLimit(1...4)
                     .textFieldStyle(.roundedBorder)
 
-                Button("发送") {
-                    let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !q.isEmpty else { return }
-                    question = ""
-                    state.send(q)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(state.isBusy || state.loadedModelName == nil)
+                Button("发送") { submit() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(busy || (mode == 0 && state.loadedModelName == nil))
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
@@ -125,8 +164,42 @@ struct ContentView: View {
                 }
                 Button("清空对话") { state.clearChat() }
                     .font(.caption)
+                Button("导出组合输出") { exportCombined() }
+                    .font(.caption)
             }
             .padding(.bottom, 4)
         }
+    }
+
+    private func submit() {
+        let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return }
+        question = ""
+        if mode == 0 {
+            state.send(q)
+        } else {
+            state.messageLog += "\n\n>>> \(q)\n【Windows 服务器】"
+            Task {
+                await remote.send(server: serverURL, prompt: q) { piece in
+                    state.messageLog += piece
+                }
+                if let e = remote.errorText { state.messageLog += "\n[错误] \(e)" }
+            }
+        }
+    }
+
+    private func exportCombined() {
+        let f = DateFormatter()
+        f.dateFormat = "yyyyMMdd-HHmmss"
+        let name = "组合输出-\(f.string(from: Date())).md"
+        let url = state.documentsDirectory().appendingPathComponent(name)
+        let text = "# 双设备组合输出\n\n- 时间：\(Date())\n- 设备：iPhone 12 Pro（LlamaChat）\n\n" + state.messageLog
+        do {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            exportMessage = "已保存到 Documents：\(name)"
+        } catch {
+            exportMessage = "保存失败：\(error.localizedDescription)"
+        }
+        showExportAlert = true
     }
 }

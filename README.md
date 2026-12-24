@@ -79,3 +79,10 @@ Run 跑完 → 页面最下面 **Artifacts** → 下载 LlamaChat-unsigned-ipa �
 
 - 公开仓库的 Actions 完全免费；私有仓库的 macOS runner 按 10 倍分钟计费（免费额度 2000 分钟/月 → 实际约 200 分钟）。
 - 本 workflow 产出的是**未签名** IPA（CODE_SIGNING_ALLOWED=NO），必须用爱思助手 IPA 签名后才能装。
+
+## 双设备协同（Windows llama-server 模式）
+
+App 顶部多了「本机模型 / Windows 服务器」切换：在 Windows 上跑 llama-server（见 windows/ 的脚本：1_下载 → 2_下载模型 → 4_防火墙放行 → 3_启动 → 查IP），
+iPhone 里切「Windows 服务器」填 http://<电脑IP>:8080 → 测试连接 → 提问，回答从 Windows 流式过来。
+「本机模型」也问一遍后点「导出组合输出」，Documents 里会有 组合输出-时间.md。
+详见 ../双设备协同-方案.md。
