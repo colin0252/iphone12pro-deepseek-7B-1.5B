@@ -43,3 +43,8 @@ llama-server.exe -m <model> --host 0.0.0.0 --port 8080 -c 2048 -t 4 -np 1
   -c 2048 上下文；-t 4 线程（2核4线程满载）；-np 1 1 个并发槽
   改端口：把 --port 8080 改 8081，手机地址也改 8081
 停止：在这个窗口按 Ctrl+C
+
+
+## 下载慢？(2026-12-24 更新)
+0_deploy.bat / 1_download_llama_server.bat / 2_download_model.bat 现在会自动走镜像（gh-proxy.com、ghfast.top、ghproxy.net、hf-mirror、modelscope），
+via try_download.bat（速度 <30KB/s 20 秒就自动换下一个）。详见 速度优化.md。

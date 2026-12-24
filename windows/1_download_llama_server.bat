@@ -5,11 +5,10 @@ if exist llama-server.exe (
   pause
   exit /b 0
 )
-echo Downloading llama.cpp Windows CPU build b13368 (~26 MB) ...
-curl.exe -L -o llama-b13368-bin-win-cpu-x64.zip "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-cpu-x64.zip"
-if not exist llama-b13368-bin-win-cpu-x64.zip (
-  echo Download failed. Get it manually from
-  echo   https://github.com/ggml-org/llama.cpp/releases/tag/b13368
+echo llama.cpp Windows CPU build b13368 (~26 MB) - trying mirrors...
+call try_download.bat llama-b13368-bin-win-cpu-x64.zip 20000000 "https://gh-proxy.com/https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-cpu-x64.zip" "https://ghfast.top/https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-cpu-x64.zip" "https://ghproxy.net/https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-cpu-x64.zip" "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-cpu-x64.zip"
+if errorlevel 1 (
+  echo All mirrors failed. Download by hand: https://github.com/ggml-org/llama.cpp/releases/tag/b13368
   pause
   exit /b 1
 )
