@@ -48,3 +48,11 @@ llama-server.exe -m <model> --host 0.0.0.0 --port 8080 -c 2048 -t 4 -np 1
 ## 下载慢？(2026-12-24 更新)
 0_deploy.bat / 1_download_llama_server.bat / 2_download_model.bat 现在会自动走镜像（gh-proxy.com、ghfast.top、ghproxy.net、hf-mirror、modelscope），
 via try_download.bat（速度 <30KB/s 20 秒就自动换下一个）。详见 速度优化.md。
+
+
+## Clash 用户（2026-12-24 更新）
+有 Clash 就简单了：开节点 → 双击 0_deploy_clash.bat（自动扫 7890/7897/10809... 端口，走你的节点直连 github+huggingface）。
+- 指定端口：0_deploy_clash.bat 7890
+- 先测哪个端口/节点最快：clash_speed_test.bat
+- 注意：curl.exe 不走 Windows 的「系统代理」设置，所以脚本里是设 HTTP_PROXY/HTTPS_PROXY 环境变量来走 127.0.0.1:端口；
+  或者在 Clash 里开 TUN 模式（全局接管）也行。
