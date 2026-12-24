@@ -86,3 +86,16 @@ App 顶部多了「本机模型 / Windows 服务器」切换：在 Windows 上�
 iPhone 里切「Windows 服务器」填 http://<电脑IP>:8080 → 测试连接 → 提问，回答从 Windows 流式过来。
 「本机模型」也问一遍后点「导出组合输出」，Documents 里会有 组合输出-时间.md。
 详见 ../双设备协同-方案.md。
+
+
+## v2.3 · 模型管理（可添加模型）
+
+主界面「模型」处现在有「＋ 添加 / 管理模型」按钮，打开 **模型管理** 页（LlamaChat/ModelManagerSheet.swift）：
+
+- 已下载的模型列表：名称 / 大小 / 「使用中」标记，每行可「加载」；左滑可删除（正在用的模型不让删）
+- 添加模型 ① **推荐列表**（点一下直接下载）：DeepSeek-R1-Distill-Qwen-1.5B Q4_K_M、Qwen2.5-1.5B-Instruct Q4_K_M、
+  Llama-3.2-1B-Instruct Q4_K_M、Qwen2.5-3B-Instruct Q4_K_M
+- 添加模型 ② **粘贴下载链接**：支持任意 .gguf 直链；自动把 href 的 /blob/ 改成 /resolve/；
+  开了「走 hf-mirror.com」开关会把 huggingface.co 换成 hf-mirror.com；文件名可留空自动取
+- 添加模型 ③ **从「文件」App 选择 .gguf**（fileImporter，支持多选，直接拷进 Documents）
+- 下载中显示进度百分比 + 已下/总量，可「取消下载」

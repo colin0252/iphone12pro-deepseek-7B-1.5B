@@ -10,12 +10,7 @@ struct ContentView: View {
     @AppStorage("serverURL") private var serverURL = "http://192.168.1.5:8080"
     @State private var showExportAlert = false
     @State private var exportMessage = ""
-
-    private let modelFileName = "DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf"
-
-    private var modelURL: URL {
-        URL(string: "https://huggingface.co/bartowski/DeepSeek-R1-Distill-Qwen-1.5B-GGUF/resolve/main/DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf?download=true")!
-    }
+    @State private var showModelManager = false
 
     private var busy: Bool { state.isBusy || remote.isBusy }
 
@@ -38,62 +33,42 @@ struct ContentView: View {
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { state.refreshModels() }
             .alert(exportMessage, isPresented: $showExportAlert) { Button("好", role: .cancel) {} }
+            .sheet(isPresented: $showModelManager) {
+                ModelManagerSheet(state: state, downloader: downloader)
+            }
         }
     }
 
     private var modelSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("模型").font(.headline)
                 Spacer()
+                Button("＋ 添加 / 管理模型") { showModelManager = true }
+                    .buttonStyle(.bordered)
+                    .font(.caption)
                 Button("刷新") { state.refreshModels() }
+                    .font(.caption)
             }
             Text(state.statusText)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-
-            ForEach(state.models) { file in
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(file.name).font(.subheadline).lineLimit(1)
-                        Text(file.sizeText).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button("加载") { state.loadModel(file) }
-                        .buttonStyle(.bordered)
-                        .disabled(state.isBusy)
-                }
-            }
-
             if state.models.isEmpty {
-                Text("没有模型：可以把 .gguf 放进「文件」App → 我的 iPhone → LlamaChat，然后点「刷新」；或者直接下载。")
-                    .font(.footnote)
+                Text("还没有模型 → 点「＋ 添加 / 管理模型」下载或从「文件」App 导入 .gguf")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
-            }
-
-            if downloader.isDownloading {
-                ProgressView(value: downloader.progress)
-                Text("下载中 \(Int(downloader.progress * 100))%  \(downloadedText)")
+            } else if let m = state.loadedModelName {
+                Text("已加载：\(m)　·　已有 \(state.models.count) 个模型")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                Button("下载 DeepSeek-R1-Distill-Qwen-1.5B · Q4_K_M（1.12 GB）") {
-                    let dest = state.documentsDirectory().appendingPathComponent(modelFileName)
-                    downloader.start(url: modelURL, destination: dest) { url in
-                        if url != nil {
-                            Task { @MainActor in state.refreshModels() }
-                        }
-                    }
-                }
-                .buttonStyle(.bordered)
-            }
-
-            if let err = downloader.errorMessage {
-                Text("下载失败：\(err)").font(.caption).foregroundStyle(.red)
+                Text("已有 \(state.models.count) 个模型 → 「＋ 添加 / 管理模型」里点「加载」")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, 8)
     }
 
     private var remoteSection: some View {
@@ -113,7 +88,7 @@ struct ContentView: View {
                 .keyboardType(.URL)
                 .autocapitalization(.none)
                 .disableAutocorrection(true)
-            Text("Windows 上先跑 3_启动llama-server.bat，用 查IP.bat 拿 IP；手机和电脑要在同一个 Wi-Fi。")
+            Text("Windows 上先跑 3_start_llama_server.bat，用 check_ip.bat 拿 IP；手机和电脑要在同一个 Wi-Fi。")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             if let e = remote.errorText {
@@ -122,15 +97,6 @@ struct ContentView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-    }
-
-    private var downloadedText: String {
-        let done = ByteCountFormatter.string(fromByteCount: downloader.downloadedBytes, countStyle: .file)
-        if downloader.totalBytes > 0 {
-            let total = ByteCountFormatter.string(fromByteCount: downloader.totalBytes, countStyle: .file)
-            return "\(done) / \(total)"
-        }
-        return done
     }
 
     private var chatSection: some View {

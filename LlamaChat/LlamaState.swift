@@ -58,6 +58,21 @@ final class LlamaState: ObservableObject {
         }
     }
 
+    func deleteModel(_ file: ModelFile) {
+        guard !isBusy else { return }
+        if loadedModelName == file.name {
+            statusText = "该模型正在使用，先在「模型管理」里加载别的模型再删"
+            return
+        }
+        do {
+            try FileManager.default.removeItem(at: file.url)
+            refreshModels()
+            statusText = "已删除：\(file.name)"
+        } catch {
+            statusText = "删除失败：\(error.localizedDescription)"
+        }
+    }
+
     func send(_ text: String) {
         guard let llamaContext, !isBusy else { return }
         let prompt = "<｜begin▁of▁sentence｜><｜User｜>\(text)<｜Assistant｜>"
