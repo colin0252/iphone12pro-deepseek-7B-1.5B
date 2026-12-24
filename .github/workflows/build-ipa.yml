@@ -1,0 +1,92 @@
+name: Build unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      llama_build:
+        description: "llama.cpp release tag to download the XCFramework from (e.g. b13368)"
+        required: true
+        default: "b13368"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Download llama.cpp XCFramework
+        env:
+          LLAMA_BUILD: ${{ inputs.llama_build || 'b13368' }}
+        run: |
+          set -euo pipefail
+          URL="https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_BUILD}/llama-${LLAMA_BUILD}-xcframework.zip"
+          echo "Downloading $URL"
+          curl -fsSL --retry 3 -o /tmp/llama-xcframework.zip "$URL"
+          ls -lh /tmp/llama-xcframework.zip
+          rm -rf /tmp/llama-xcframework
+          mkdir -p /tmp/llama-xcframework
+          unzip -q /tmp/llama-xcframework.zip -d /tmp/llama-xcframework
+          XCF=$(find /tmp/llama-xcframework -maxdepth 4 -type d -name llama.xcframework | head -n 1)
+          if [ -z "$XCF" ]; then echo "llama.xcframework not found!"; find /tmp/llama-xcframework | head -100; exit 1; fi
+          echo "Found: $XCF"
+          rm -rf Frameworks/llama.xcframework
+          mkdir -p Frameworks
+          cp -R "$XCF" Frameworks/llama.xcframework
+          ls -la Frameworks/llama.xcframework
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned archive
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project LlamaChat.xcodeproj \
+            -scheme LlamaChat \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/LlamaChat.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            | tee xcodebuild.log
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP=$(find build/LlamaChat.xcarchive/Products/Applications -maxdepth 1 -name '*.app' | head -n 1)
+          echo "APP=$APP"
+          rm -rf Payload LlamaChat-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry LlamaChat-unsigned.ipa Payload
+          ls -lh LlamaChat-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LlamaChat-unsigned-ipa
+          path: LlamaChat-unsigned.ipa
+          retention-days: 30
+
+      - name: Upload xcodebuild log (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: xcodebuild.log
