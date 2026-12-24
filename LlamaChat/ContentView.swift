@@ -5,14 +5,18 @@ struct ContentView: View {
     @StateObject private var state = LlamaState()
     @StateObject private var downloader = ModelDownloader()
     @StateObject private var remote = RemoteChatClient()
+    @StateObject private var cloud = CloudChatClient()
     @State private var question = ""
-    @State private var mode = 0          // 0 = 本机模型, 1 = Windows 服务器
+    @State private var mode = 0          // 0 = 本机模型, 1 = Windows 服务器, 2 = 在线 API
     @AppStorage("serverURL") private var serverURL = "http://192.168.1.5:8080"
+    @AppStorage("cloudBaseURL") private var cloudBaseURL = "https://api.deepseek.com/v1"
+    @AppStorage("cloudAPIKey") private var cloudAPIKey = ""
+    @AppStorage("cloudModel") private var cloudModel = "deepseek-chat"
     @State private var showExportAlert = false
     @State private var exportMessage = ""
     @State private var showModelManager = false
 
-    private var busy: Bool { state.isBusy || remote.isBusy }
+    private var busy: Bool { state.isBusy || remote.isBusy || cloud.isBusy }
 
     var body: some View {
         NavigationStack {
@@ -20,12 +24,13 @@ struct ContentView: View {
                 Picker("", selection: $mode) {
                     Text("本机模型").tag(0)
                     Text("Windows 服务器").tag(1)
+                    Text("API 接口").tag(2)
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
                 .padding(.top, 6)
 
-                if mode == 0 { modelSection } else { remoteSection }
+                if mode == 0 { modelSection } else if mode == 1 { remoteSection } else { cloudSection }
                 Divider()
                 chatSection
             }
@@ -99,6 +104,55 @@ struct ContentView: View {
         .padding(.vertical, 10)
     }
 
+    // MARK: 在线 API（OpenAI 兼容）
+
+    private var cloudSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("在线 API").font(.headline)
+                Spacer()
+                Menu("选供应商") {
+                    Button("DeepSeek 官方") { cloudBaseURL = "https://api.deepseek.com/v1"; cloudModel = "deepseek-chat" }
+                    Button("OpenAI") { cloudBaseURL = "https://api.openai.com/v1"; cloudModel = "gpt-4o-mini" }
+                    Button("Moonshot Kimi") { cloudBaseURL = "https://api.moonshot.cn/v1"; cloudModel = "moonshot-v1-8k" }
+                    Button("硅基流动 SiliconFlow") { cloudBaseURL = "https://api.siliconflow.cn/v1"; cloudModel = "deepseek-ai/DeepSeek-R1-Distill-Qwen-7B" }
+                    Button("阿里云百炼 DashScope") { cloudBaseURL = "https://dashscope.aliyuncs.com/compatible-mode/v1"; cloudModel = "qwen-plus" }
+                    Button("OpenRouter") { cloudBaseURL = "https://openrouter.ai/api/v1"; cloudModel = "deepseek/deepseek-r1:free" }
+                    Button("Ollama (局域网)") { cloudBaseURL = "http://192.168.1.23:11434/v1"; cloudModel = "qwen2.5:7b" }
+                }
+                .font(.caption)
+                Button("测试连接") {
+                    Task {
+                        let ok = await cloud.check(baseURL: cloudBaseURL, apiKey: cloudAPIKey)
+                        state.statusText = ok ? "在线 API：连接成功（\(cloudModel)）" : "在线 API：连接失败（看下面红字）"
+                    }
+                }
+                .font(.caption)
+            }
+            TextField("baseURL  例如 https://api.deepseek.com/v1", text: $cloudBaseURL)
+                .textFieldStyle(.roundedBorder)
+                .keyboardType(.URL)
+                .autocapitalization(.none)
+                .disableAutocorrection(true)
+            SecureField("API Key  sk-...", text: $cloudAPIKey)
+                .textFieldStyle(.roundedBorder)
+                .autocapitalization(.none)
+                .disableAutocorrection(true)
+            TextField("模型名  例如 deepseek-chat / deepseek-reasoner", text: $cloudModel)
+                .textFieldStyle(.roundedBorder)
+                .autocapitalization(.none)
+                .disableAutocorrection(true)
+            Text("Key 只存在本机（UserDefaults，明文）不会上传；HTTPS 直连。接口需为 OpenAI 兼容的 /chat/completions（stream=true）。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            if let e = cloud.errorText {
+                Text(e).font(.caption).foregroundStyle(.red)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
     private var chatSection: some View {
         VStack(spacing: 8) {
             ScrollView {
@@ -117,7 +171,7 @@ struct ContentView: View {
 
                 Button("发送") { submit() }
                     .buttonStyle(.borderedProminent)
-                    .disabled(busy || (mode == 0 && state.loadedModelName == nil))
+                    .disabled(sendDisabled)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
@@ -137,19 +191,34 @@ struct ContentView: View {
         }
     }
 
+    private var sendDisabled: Bool {
+        if busy { return true }
+        if mode == 0 && state.loadedModelName == nil { return true }
+        if mode == 2 && (cloudAPIKey.isEmpty || cloudModel.trimmingCharacters(in: .whitespaces).isEmpty) { return true }
+        return false
+    }
+
     private func submit() {
         let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return }
         question = ""
         if mode == 0 {
             state.send(q)
-        } else {
+        } else if mode == 1 {
             state.messageLog += "\n\n>>> \(q)\n【Windows 服务器】"
             Task {
                 await remote.send(server: serverURL, prompt: q) { piece in
                     state.messageLog += piece
                 }
                 if let e = remote.errorText { state.messageLog += "\n[错误] \(e)" }
+            }
+        } else {
+            state.messageLog += "\n\n>>> \(q)\n【API 接口 · \(cloudModel)】"
+            Task {
+                await cloud.send(baseURL: cloudBaseURL, apiKey: cloudAPIKey, model: cloudModel, prompt: q) { piece in
+                    state.messageLog += piece
+                }
+                if let e = cloud.errorText { state.messageLog += "\n[错误] \(e)" }
             }
         }
     }

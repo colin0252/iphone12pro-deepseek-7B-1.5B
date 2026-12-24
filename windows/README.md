@@ -70,3 +70,9 @@ via try_download.bat（速度 <30KB/s 20 秒就自动换下一个）。详见 �
 - 有 API secret（Clash Verge：设置 → 外部控制 → Secret）：clash_pick_node.bat -Secret XXX
 - 指定端口：clash_pick_node.bat -Port 9097
 - 纯 PowerShell 脚本 clash_pick_node.ps1，bat 只是 launcher
+
+
+## 其它 App 接入（OpenAI 兼容）
+llama-server 本身就是 OpenAI 兼容 API： http://IP:8080/v1/chat/completions （也可 /v1/models）
+- 默认不验 key；想验：在本目录新建 api_key.txt 写一行你的 key → 3_start_llama_server.bat 会加 --api-key
+- 别的 App（Chatbox / Cherry Studio / 沉浸式翻译 / Python openai）填 Base URL http://IP:8080/v1 + 任意 API Key 即可

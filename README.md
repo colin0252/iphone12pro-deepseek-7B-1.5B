@@ -99,3 +99,12 @@ iPhone 里切「Windows 服务器」填 http://<电脑IP>:8080 → 测试连接 
   开了「走 hf-mirror.com」开关会把 huggingface.co 换成 hf-mirror.com；文件名可留空自动取
 - 添加模型 ③ **从「文件」App 选择 .gguf**（fileImporter，支持多选，直接拷进 Documents）
 - 下载中显示进度百分比 + 已下/总量，可「取消下载」
+
+
+## v2.6 · 三个模式（在线 API）
+
+顶部 Picker 现在是三分段：本机模型 / Windows 服务器 / **API 接口**。
+新文件 LlamaChat/CloudChatClient.swift：OpenAI 兼容 /chat/completions（Bearer Key、SSE 流式、/models 测试连接）。
+API 接口页：供应商菜单（DeepSeek 官方 / OpenAI / Kimi / 硅基流动 / 阿里百炼 / OpenRouter / Ollama）+ baseURL + API Key + 模型名 输入。
+另外 3_start_llama_server.bat 支持可选的 --api-key（在 windows/ 放 api_key.txt 即启用，别的 App 用 http://IP:8080/v1 接入时要带 Key）。
+详见 ../在线API-说明.md
